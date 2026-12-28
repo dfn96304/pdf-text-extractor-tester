@@ -45,7 +45,7 @@ GROUPS = {
 }
 
 
-def cases(seed=42):
+def case_block(seed, block, fixed_size):
     rng = random.Random(seed)
     for page, (group, values) in enumerate(GROUPS.items(), 1):
         for i, v in enumerate(values):
@@ -58,6 +58,12 @@ def cases(seed=42):
                 size = [8, 11, 14][i // 5]
             if group == "mixed":
                 font = "alternating"
+            if fixed_size:
+                size = fixed_size
+                if group != "mixed":
+                    font = "Helvetica"
+                if group == "control":
+                    v = size
             words = ["Lorem", "ipsum", *rng.sample(WORDS[2:], 6)]
             label = f"gap={v}/1000em"
             if group in ("Tw", "Tc", "Tz"):
@@ -81,10 +87,24 @@ def cases(seed=42):
                 label = f"TJ=-{v} Tc=0.6pt Tz=75%"
             elif group in ("TJ", "ActualText", "ocr"):
                 label = f"TJ=-{v}"
-            number = (page - 1) * 15 + i + 1
-            yield dict(id=f"C{number:03}", page=page, row=i + 1, group=group,
+            sheet = page + block * len(GROUPS)
+            number = (sheet - 1) * 15 + i + 1
+            yield dict(id=f"C{number:03}", page=sheet, row=i + 1, group=group,
                        value=v, font=font, size=size, text=" ".join(words),
                        label=f"C{number:03} {group} {label} {font} {size}pt |")
+
+
+def cases(seed=42):
+    # Replay identical strings and parameter values so size comparisons are paired.
+    for block, size in enumerate((None, 5, 20)):
+        yield from case_block(seed, block, size)
+
+
+def page_width(case):
+    # Preserve the physical point size even at 200% horizontal scaling.
+    if case["size"] != 20:
+        return 720
+    return 1280 if case["group"] in ("Tz", "scaledTJ", "matrix", "kern") else 900
 
 
 def custom_font(c, group, v):
@@ -118,12 +138,12 @@ endcmap CMapName currentdict /CMap defineresource pop end end"""
     return "/" + key
 
 
-def raster(c, text, y):
+def raster(c, text, y, size):
     path = Path(reportlab.__file__).parent / "fonts" / "Vera.ttf"
-    font = ImageFont.truetype(str(path), 40)
-    img = Image.new("L", (int(font.getlength(text)) + 8, 56), 255)
-    ImageDraw.Draw(img).text((2, 42), text, font=font, fill=0, anchor="ls")
-    c.drawImage(ImageReader(img), 31.5, y - 3.5, img.width / 4, 14)
+    font = ImageFont.truetype(str(path), 4 * size)
+    img = Image.new("L", (int(font.getlength(text)) + 8, 6 * size), 255)
+    ImageDraw.Draw(img).text((2, 4 * size), text, font=font, fill=0, anchor="ls")
+    c.drawImage(ImageReader(img), 31.5, y - size / 2, img.width / 4, img.height / 4)
 
 
 def sample(c, case, y):
@@ -133,7 +153,7 @@ def sample(c, case, y):
     if group in ("encoding", "metrics"):
         name = custom_font(c, group, v)
     if group == "ocr":
-        raster(c, text, y)
+        raster(c, text, y, size)
     c.saveState()
     c.translate(32, y)
     c.setFillColorRGB(.08, .14, .22)
@@ -206,22 +226,27 @@ def generate(out, seed, single):
     pdf.setTitle("Word spacing probes")
     for case in records:
         i = case["row"] - 1
+        width = page_width(case)
         if not i:
-            pdf.bookmarkPage(case["group"])
-            pdf.addOutlineEntry(case["group"], case["group"])
+            pdf.setPageSize((width, 880))
+            title = case["group"]
+            if case["size"] in (5, 20):
+                title += f" ({case['size']} pt)"
+            pdf.bookmarkPage(case["id"])
+            pdf.addOutlineEntry(title, case["id"])
         y = 832 - i * 56
         pdf.setFillColorRGB(.88, .92, .94)
-        pdf.rect(32, y - 13, 656, .6, fill=1, stroke=0)
+        pdf.rect(32, y - 13, width - 64, .6, fill=1, stroke=0)
         pdf.setFillColorRGB(.02, .38, .41)
         pdf.setFont("Courier-Bold", 9)
-        pdf.drawString(32, y + 18, case["label"])
+        pdf.drawString(32, y + (22 if case["size"] == 20 else 18), case["label"])
         sample(pdf, case, y)
         if i == 14:
             pdf.showPage()
         if single:
             folder = out / "single"
             folder.mkdir(exist_ok=True)
-            one = Canvas(str(folder / (case["id"] + ".pdf")), pagesize=(720, 70), invariant=1)
+            one = Canvas(str(folder / (case["id"] + ".pdf")), pagesize=(width, 70), invariant=1)
             sample(one, case, 32)
             one.save()
     pdf.save()
@@ -290,7 +315,7 @@ def main():
     gen = commands.add_parser("generate", help="write cases.pdf and cases.json")
     gen.add_argument("--out", type=Path, default=Path("out"))
     gen.add_argument("--seed", type=int, default=42)
-    gen.add_argument("--single", action="store_true", help="also create 300 unlabeled PDFs")
+    gen.add_argument("--single", action="store_true", help="also create 900 unlabeled PDFs")
     test = commands.add_parser("check", help="score a text file or directory of C###.txt files")
     test.add_argument("source", type=Path)
     test.add_argument("--manifest", type=Path, default=Path("out/cases.json"))

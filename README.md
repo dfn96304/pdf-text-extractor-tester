@@ -2,7 +2,17 @@
 
 [Open the test PDF](examples/cases.pdf) · [Expected text and settings](examples/cases.json)
 
-300 distinct Lorem Ipsum lines across 20 bookmarked pages. Each teal label shows a stable case ID, test family, parameters and font. The sample below it has its own graphics state. Look for the first row where words run together or individual letters start splitting.
+900 labeled samples across 60 bookmarked pages. The same 300 Lorem Ipsum lines appear in three blocks, with 15 rows per page. Each teal label shows a stable case ID, test family, parameters and font. The sample below it has its own graphics state. Look for the first row where words run together or individual letters start splitting.
+
+| Pages | IDs | Size |
+| --- | --- | --- |
+| 1–20 | C001–C300 | Original suite, mostly 10 pt |
+| 21–40 | C301–C600 | 5 pt Helvetica |
+| 41–60 | C601–C900 | 20 pt Helvetica |
+
+Add 20 or 40 to a page number to compare the same sweep. For the TJ sweep, open pages 5, 25 and 45. C067, C367 and C667 use the same words and TJ=-125, giving physical gaps of 1.25, 0.625 and 2.5 pt respectively. Tw and Tc stay fixed in points. Compare at the same zoom because the 20 pt pages are wider to accommodate long lines.
+
+The added blocks use Helvetica throughout except for the mixed-font probe, which keeps alternating faces. The control, split and encoding pages repeat their parameter sets with different text at the block's fixed size. The simulated OCR image scales with the hidden text.
 
 For example, C067 uses `TJ=-125` with 10 pt Helvetica. The PDF advances 1.25 pt between words without drawing a space. In a local run Poppler 25.03.0 with `-layout` recovered the boundaries and PyMuPDF 1.26.6 with default text extraction merged words. Both recovered C068 at 1.5 pt. These are observations on these samples, not universal thresholds.
 
@@ -54,7 +64,7 @@ Use `--strict` to exit 1 on any mismatch. Some probes deliberately provide no vi
 
 ## Test matrix
 
-Each page holds 15 rows. The common gap sweep uses 0, 10, 25, 50, 75, 100, 125, 150, 175, 200, 225, 250, 300, 400 and 600 thousandths of an em. Negative TJ adjustments move text forward.
+The table gives page numbers in the original block. Each page holds 15 rows. The common gap sweep uses 0, 10, 25, 50, 75, 100, 125, 150, 175, 200, 225, 250, 300, 400 and 600 thousandths of an em. Negative TJ adjustments move text forward.
 
 | Pages | Family | What varies |
 | --- | --- | --- |
